@@ -1,0 +1,196 @@
+version: "1.0.0"
+description: "E-Commerce Business Analytics Ontology"
+
+entities:
+  - name: customers
+    table: customers
+    description: "Profiles and demographic information of registered retail and business buyers."
+    primary_key: customer_id
+    synonyms: ["buyers", "clients", "users", "accounts", "shopper", "consumer"]
+    attributes:
+      - name: customer_id
+        data_type: INTEGER
+        description: "Unique surrogate identifier for each customer."
+        primary_key: true
+      - name: first_name
+        data_type: VARCHAR
+        description: "Customer's first name."
+      - name: last_name
+        data_type: VARCHAR
+        description: "Customer's last name."
+      - name: email
+        data_type: VARCHAR
+        description: "Customer's contact email address."
+      - name: segment
+        data_type: VARCHAR
+        description: "Market segment: 'Consumer', 'Corporate', 'Small Business'."
+        synonyms: ["tier", "customer type", "market segment"]
+      - name: region
+        data_type: VARCHAR
+        description: "Geographic region: 'North America', 'Europe', 'Asia Pacific', 'Latin America'."
+        synonyms: ["geography", "territory", "location"]
+      - name: signup_date
+        data_type: DATE
+        description: "Date the customer registered their account."
+        synonyms: ["registration date", "join date"]
+
+  - name: products
+    table: products
+    description: "Catalog of merchandise available for purchase across categories."
+    primary_key: product_id
+    synonyms: ["items", "merchandise", "goods", "catalog", "skus", "inventory"]
+    attributes:
+      - name: product_id
+        data_type: INTEGER
+        description: "Unique identifier for each product item."
+        primary_key: true
+      - name: product_name
+        data_type: VARCHAR
+        description: "Commercial title/name of the product."
+        synonyms: ["title", "item name"]
+      - name: category
+        data_type: VARCHAR
+        description: "Top-level product category: 'Electronics', 'Apparel', 'Home & Kitchen', 'Books'."
+        synonyms: ["department", "product line"]
+      - name: subcategory
+        data_type: VARCHAR
+        description: "Detailed category division (e.g. 'Smartphones', 'Laptops', 'Footwear')."
+      - name: unit_cost
+        data_type: DECIMAL(10, 2)
+        description: "Cost to acquire or produce one unit."
+        synonyms: ["cost", "cogs"]
+      - name: unit_price
+        data_type: DECIMAL(10, 2)
+        description: "Standard retail price per unit."
+        synonyms: ["price", "retail price", "msrp"]
+
+  - name: orders
+    table: orders
+    description: "Header-level order transactions placed by customers."
+    primary_key: order_id
+    synonyms: ["transactions", "purchases", "sales orders", "checkouts"]
+    attributes:
+      - name: order_id
+        data_type: INTEGER
+        description: "Unique order reference number."
+        primary_key: true
+      - name: customer_id
+        data_type: INTEGER
+        description: "Foreign key referencing customers(customer_id)."
+      - name: order_date
+        data_type: DATE
+        description: "Date when order was placed."
+        synonyms: ["date", "purchase date", "transaction date"]
+      - name: status
+        data_type: VARCHAR
+        description: "Order fulfillment status: 'completed', 'cancelled', 'returned'."
+        synonyms: ["order state", "order status"]
+      - name: payment_method
+        data_type: VARCHAR
+        description: "Payment channel used: 'credit_card', 'paypal', 'bank_transfer'."
+
+  - name: order_items
+    table: order_items
+    description: "Granular line items included in each order."
+    primary_key: order_item_id
+    synonyms: ["lines", "order lines", "items purchased"]
+    attributes:
+      - name: order_item_id
+        data_type: INTEGER
+        description: "Unique identifier for each order item line."
+        primary_key: true
+      - name: order_id
+        data_type: INTEGER
+        description: "Foreign key referencing orders(order_id)."
+      - name: product_id
+        data_type: INTEGER
+        description: "Foreign key referencing products(product_id)."
+      - name: quantity
+        data_type: INTEGER
+        description: "Number of units purchased in this line item."
+        synonyms: ["units", "count", "volume"]
+      - name: unit_price
+        data_type: DECIMAL(10, 2)
+        description: "Actual unit price charged at time of sale."
+      - name: discount_pct
+        data_type: DECIMAL(5, 2)
+        description: "Discount percentage applied as decimal between 0.00 and 1.00 (e.g. 0.15 = 15%)."
+        synonyms: ["discount", "rebate", "markdown"]
+
+relationships:
+  - source_entity: orders
+    target_entity: customers
+    join_type: INNER
+    join_condition: "orders.customer_id = customers.customer_id"
+    cardinality: many_to_one
+    description: "Links order header to the customer profile."
+
+  - source_entity: order_items
+    target_entity: orders
+    join_type: INNER
+    join_condition: "order_items.order_id = orders.order_id"
+    cardinality: many_to_one
+    description: "Links order line items to their parent order header."
+
+  - source_entity: order_items
+    target_entity: products
+    join_type: INNER
+    join_condition: "order_items.product_id = products.product_id"
+    cardinality: many_to_one
+    description: "Links order line items to product catalog details."
+
+metrics:
+  - name: gross_revenue
+    description: "Total revenue before applying item-level discounts. Includes only completed orders."
+    formula: "ROUND(SUM(order_items.quantity * order_items.unit_price), 2)"
+    required_entities: [order_items, orders]
+    default_filter: "orders.status = 'completed'"
+    synonyms: ["gross sales", "total sales before discount", "topline revenue", "gmv"]
+
+  - name: net_revenue
+    description: "Actual earned revenue after deducting item discounts. Standard definition of revenue/sales."
+    formula: "ROUND(SUM(order_items.quantity * order_items.unit_price * (1.0 - order_items.discount_pct)), 2)"
+    required_entities: [order_items, orders]
+    default_filter: "orders.status = 'completed'"
+    synonyms: ["revenue", "sales", "net sales", "turnover", "income", "total revenue"]
+
+  - name: order_count
+    description: "Distinct count of orders placed."
+    formula: "COUNT(DISTINCT orders.order_id)"
+    required_entities: [orders]
+    default_filter: "orders.status = 'completed'"
+    synonyms: ["orders", "total orders", "volume", "number of orders", "transactions"]
+
+  - name: average_order_value
+    description: "Average net revenue generated per completed order (AOV)."
+    formula: "ROUND(SUM(order_items.quantity * order_items.unit_price * (1.0 - order_items.discount_pct)) / NULLIF(COUNT(DISTINCT orders.order_id), 0), 2)"
+    required_entities: [order_items, orders]
+    default_filter: "orders.status = 'completed'"
+    synonyms: ["aov", "average basket size", "average ticket size", "basket value"]
+
+  - name: discount_amount
+    description: "Total monetary amount given away in promotional discounts."
+    formula: "ROUND(SUM(order_items.quantity * order_items.unit_price * order_items.discount_pct), 2)"
+    required_entities: [order_items, orders]
+    default_filter: "orders.status = 'completed'"
+    synonyms: ["total discount", "discounts given", "promotions amount"]
+
+  - name: customer_count
+    description: "Total number of unique registered customers."
+    formula: "COUNT(DISTINCT customers.customer_id)"
+    required_entities: [customers]
+    synonyms: ["buyers count", "total users", "number of clients", "total customers"]
+
+global_synonyms:
+  sales: net_revenue
+  turnover: net_revenue
+  revenue: net_revenue
+  income: net_revenue
+  gmv: gross_revenue
+  aov: average_order_value
+  clients: customers
+  buyers: customers
+  users: customers
+  merchandise: products
+  items: products
+  lines: order_items

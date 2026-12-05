@@ -1,0 +1,26 @@
+# Python & Project
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Database Files
+*.duckdb
+*.duckdb.wal
+data/*.duckdb
+data/*.duckdb.wal
+
+# Social Media Drafts
+social-media.txt
+
+# Testing & Cache
+.pytest_cache/
+.ruff_cache/
