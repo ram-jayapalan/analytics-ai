@@ -21,6 +21,9 @@ data/*.duckdb.wal
 # Social Media Drafts
 social-media.txt
 
+# TODO Drafts
+todo.txt
+
 # Testing & Cache
 .pytest_cache/
 .ruff_cache/

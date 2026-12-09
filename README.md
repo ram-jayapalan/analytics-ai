@@ -57,6 +57,63 @@ uv run pytest tests/ -v
 
 ---
 
+## Database Schema & Sample Business Questions
+
+Running `uv run python -m analytics_ai.data.seed` creates a deterministic e-commerce DuckDB database with 4 tables (100 customers, 18 products, 1,000 orders spanning 2023–2024, and associated line items):
+
+```mermaid
+erDiagram
+    customers ||--o{ orders : "places"
+    orders ||--|{ order_items : "contains"
+    products ||--o{ order_items : "referenced in"
+
+    customers {
+        INTEGER customer_id PK
+        VARCHAR first_name
+        VARCHAR last_name
+        VARCHAR email
+        VARCHAR segment "Consumer, Corporate, Small Business"
+        VARCHAR region "North America, Europe, Asia Pacific, Latin America"
+        DATE signup_date
+    }
+    products {
+        INTEGER product_id PK
+        VARCHAR product_name
+        VARCHAR category "Electronics, Apparel, Home & Kitchen, Books"
+        VARCHAR subcategory "Smartphones, Laptops, Accessories, Footwear, Outerwear, Appliances, Cookware, Technology, Business"
+        DECIMAL unit_cost
+        DECIMAL unit_price
+    }
+    orders {
+        INTEGER order_id PK
+        INTEGER customer_id FK
+        DATE order_date "2023-01-01 to 2024-12-31"
+        VARCHAR status "completed, cancelled, returned"
+        VARCHAR payment_method "credit_card, paypal, bank_transfer"
+    }
+    order_items {
+        INTEGER order_item_id PK
+        INTEGER order_id FK
+        INTEGER product_id FK
+        INTEGER quantity
+        DECIMAL unit_price
+        DECIMAL discount_pct
+    }
+```
+
+### Helpful Context for Asking Questions
+- **Revenue & Profit**: Revenue metrics (`net_revenue`, `gross_revenue`) and `profit` are calculated from `order_items` (`quantity * unit_price * (1 - discount_pct / 100)`), typically filtered to `orders.status = 'completed'`.
+- **Dimensions**: You can slice and group by customer `segment` or `region`, product `category` or `subcategory`, `order_date` (2023–2024), `status`, and `payment_method`.
+- **Example Business Questions**:
+  - *"What is our total net revenue by product category?"*
+  - *"Show me the top 10 customers by total revenue."*
+  - *"How does monthly revenue trend across 2023 and 2024?"*
+  - *"What is the average order value and order count by customer segment?"*
+  - *"Which region has the highest return or cancellation rate?"*
+  - *"Compare profit margins across product subcategories."*
+
+---
+
 ## Developer CLI Usage
 
 Run [analytics_ai/cli.py](file:///home/rjayapalan/Documents/Projects/analytics-ai/analytics_ai/cli.py) from the terminal:
